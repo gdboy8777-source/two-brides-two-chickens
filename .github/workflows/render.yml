@@ -23,17 +23,17 @@ jobs:
             from: 0
             to: 3900
           - chunk: 1
-            from: 3900
+            from: 3901
             to: 7800
           - chunk: 2
-            from: 7800
+            from: 7801
             to: 11700
           - chunk: 3
-            from: 11700
+            from: 11701
             to: 15600
           - chunk: 4
-            from: 15600
-            to: 19531
+            from: 15601
+            to: 19530
     steps:
       - uses: actions/checkout@v4
 
