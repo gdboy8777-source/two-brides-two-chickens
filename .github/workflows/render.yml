@@ -13,7 +13,7 @@ jobs:
   render:
     name: Render chunk ${{ matrix.chunk }}
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
@@ -40,15 +40,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-          cache-dependency-path: remotion-project/package-lock.json
 
       - name: Install dependencies
-        working-directory: remotion-project
         run: npm ci --no-audit --no-fund
 
       - name: Render chunk ${{ matrix.chunk }}
-        working-directory: remotion-project
         run: |
           npx remotion render src/index.ts two-brides-two-chickens "dist/chunk-${{ matrix.chunk }}.mp4" \
             --codec h264 --frames=${{ matrix.from }}-${{ matrix.to }} \
@@ -58,7 +54,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: chunk-${{ matrix.chunk }}
-          path: remotion-project/dist/chunk-${{ matrix.chunk }}.mp4
+          path: dist/chunk-${{ matrix.chunk }}.mp4
           retention-days: 7
 
   # ---- Assemble final video + deliverables ----
@@ -77,37 +73,35 @@ jobs:
       - name: Download all chunks
         uses: actions/download-artifact@v4
         with:
-          path: remotion-project/dist
+          path: dist
           pattern: chunk-*
           merge-multiple: false
 
       - name: List chunks
-        working-directory: remotion-project/dist
-        run: ls -la chunk-*.mp4
+        run: ls -la dist/chunk-*.mp4
 
       - name: Concatenate chunks
-        working-directory: remotion-project/dist
+        working-directory: dist
         run: |
           printf "file 'chunk-0.mp4'\nfile 'chunk-1.mp4'\nfile 'chunk-2.mp4'\nfile 'chunk-3.mp4'\nfile 'chunk-4.mp4'\n" > concat.txt
           ffmpeg -y -f concat -safe 0 -i concat.txt -c copy two-brides-two-chickens.mp4
           ffprobe -v error -show_entries format=duration -of csv=p=0 two-brides-two-chickens.mp4
 
       - name: Verify duration (~813.78s)
-        working-directory: remotion-project/dist
+        working-directory: dist
         run: |
           DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 two-brides-two-chickens.mp4)
           echo "Duration: $DUR"
           python3 -c "import sys; d=float('$DUR'); sys.exit(0 if 810 <= d <= 820 else 1)"
 
       - name: Generate SRT from master timing
-        working-directory: remotion-project
         run: node scripts/gen-srt.js
 
       - name: Upload final video artifact
         uses: actions/upload-artifact@v4
         with:
           name: two-brides-two-chickens-video
-          path: remotion-project/dist/two-brides-two-chickens.mp4
+          path: dist/two-brides-two-chickens.mp4
           retention-days: 30
 
       - name: Upload SRT + deliverables artifact
@@ -115,18 +109,18 @@ jobs:
         with:
           name: deliverables
           path: |
-            remotion-project/dist/two-brides-two-chickens.srt
-            remotion-project/docs/screenplay.md
-            remotion-project/docs/storyboard.md
-            remotion-project/docs/character-design.md
-            remotion-project/docs/production-report.md
+            dist/two-brides-two-chickens.srt
+            docs/screenplay.md
+            docs/storyboard.md
+            docs/character-design.md
+            docs/production-report.md
           retention-days: 30
 
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            remotion-project/dist/two-brides-two-chickens.mp4
-            remotion-project/dist/two-brides-two-chickens.srt
+            dist/two-brides-two-chickens.mp4
+            dist/two-brides-two-chickens.srt
           generate_release_notes: true
           tag_name: v1.0.0
