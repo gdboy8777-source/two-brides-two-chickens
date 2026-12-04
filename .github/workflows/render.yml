@@ -46,7 +46,7 @@ jobs:
 
       - name: Render chunk ${{ matrix.chunk }}
         run: |
-          npx remotion render src/index.ts two-brides-two-chickens "dist/chunk-${{ matrix.chunk }}.mp4" \
+          npx remotion render src/index.tsx two-brides-two-chickens "dist/chunk-${{ matrix.chunk }}.mp4" \
             --codec h264 --frames=${{ matrix.from }}-${{ matrix.to }} \
             --concurrency 4 --log info
 

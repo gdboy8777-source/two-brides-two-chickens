@@ -1,16 +1,18 @@
 // ============================================================================
-// CHARACTER SYSTEM — simple basic-shapes characters (restarted)
-// Design rules:
-//   • Head = simple circle/oval, no neck — head sits directly on the body
-//   • Body = basic rounded shape
-//   • Arms & legs = sticks, with a round circle at each wrist / ankle joint
-//   • Face = simple dots (eyes) + simple brows/mouth for expression & lip-sync
+// CHARACTER SYSTEM — flat-illustration style (matches reference model sheet)
+// Design rules (from reference PDF analysis):
+//   • Thick dark-maroon outline (#2B1F22) on every shape
+//   • Flat solid color fills — no gradients
+//   • Head = round, no neck — head sits directly on the garment body
+//   • Body = filled garment shape (blouse torso + sari trapezoid, wider below)
+//   • Arms & legs = filled stick shapes with thick outline + round joints
+//   • Face = simple dots (eyes) + brows/mouth for expression & lip-sync
 // Keeps the same CHARACTERS definitions + prop API so all scenes still work.
 // ============================================================================
 import React from "react";
 import { PALETTE, LINE, LINE_THIN } from "../design/palette";
 
-// Character definitions: colors, proportions, clothing, hair (unchanged)
+// Character definitions: colors, proportions, clothing, hair (unchanged API)
 export type CharacterDef = {
   id: string;
   skin: string;
@@ -91,17 +93,16 @@ type CharProps = {
 };
 
 // ============================================================================
-// Proportions — local coords, head at top, feet at bottom (~155px tall @1)
+// Proportions — local coords, head at top, feet at bottom
 // ============================================================================
 const isChild = (d: CharacterDef) => d.age === "child4" || d.age === "child6";
 const isElder = (d: CharacterDef) => d.age === "elder";
 
-// Per-character proportions (scaled by build/age)
 function prop(d: CharacterDef) {
   const child = isChild(d);
   const elder = isElder(d);
   const headR = child ? 30 : (elder ? 28 : 26);          // head radius
-  const headCY = -headR - 2;                              // head center y (top at -2*headR-2)
+  const headCY = -headR - 2;                              // head center y
   const bodyTop = -4;                                     // body top (head sits directly on it)
   const bodyW = child ? 46 : (elder ? 56 : 50);          // torso half-width
   const bodyH = child ? 44 : 52;                          // torso height
@@ -109,34 +110,32 @@ function prop(d: CharacterDef) {
   const shoulDX = bodyW - 2;                               // arm attach x (±)
   const shoulY = bodyTop + 6;                              // arm attach y
   const hipDX = child ? 10 : 12;                           // leg attach x (±)
-  const armLen = child ? 40 : 46;                          // arm stick length
-  const legLen = child ? 38 : 46;                          // leg stick length
-  const armW = child ? 6 : 7;                               // arm stick width
-  const legW = child ? 7 : 8;                               // leg stick width
-  const wristR = child ? 7 : 8;                            // wrist joint radius
-  const ankleR = child ? 6 : 7;                            // ankle joint radius
+  const armLen = child ? 40 : 46;                          // arm length
+  const legLen = child ? 38 : 46;                          // leg length
+  const armW = child ? 9 : 11;                             // arm stick width (filled)
+  const legW = child ? 10 : 12;                            // leg stick width (filled)
+  const wristR = child ? 8 : 9;                            // wrist joint radius
+  const ankleR = child ? 7 : 8;                            // ankle joint radius
   return { child, elder, headR, headCY, bodyTop, bodyW, bodyH, hipY, shoulDX, shoulY, hipDX, armLen, legLen, armW, legW, wristR, ankleR };
 }
 
 // ============================================================================
-// HEAD + FACE — simple circle, dots for eyes, simple brows/mouth
+// HEAD + FACE — round, dot eyes, simple brows/mouth
 // ============================================================================
 function Head({ d, expression, mouthOpen }: { d: CharacterDef; expression: Expression; mouthOpen: number }) {
   const ink = PALETTE.ink;
   const p = prop(d);
   const cx = 0, cy = p.headCY;
 
-  // Eyes — simple dots, look slightly toward facing (handled by flip)
   const eyeDX = p.headR * 0.42;
   const eyeY = cy + p.headR * 0.18;
   const eyeR = p.child ? 3.2 : 3.8;
   const droop = (expression === "sad" || expression === "worried" || expression === "resigned") ? 2 : 0;
 
-  // Brows — simple lines for expression
   const browY = eyeY - p.headR * 0.32;
   const browDX = eyeDX;
+  const browSw = LINE_THIN;
   let browL: React.ReactNode = null, browR: React.ReactNode = null;
-  const browSw = LINE_THIN + 1;
   if (expression === "angry") {
     browL = <path d={`M ${cx - browDX - 8} ${browY + 5} L ${cx - browDX + 7} ${browY - 2}`} stroke={ink} strokeWidth={browSw} strokeLinecap="round" />;
     browR = <path d={`M ${cx + browDX - 7} ${browY - 2} L ${cx + browDX + 8} ${browY + 5}`} stroke={ink} strokeWidth={browSw} strokeLinecap="round" />;
@@ -147,37 +146,34 @@ function Head({ d, expression, mouthOpen }: { d: CharacterDef; expression: Expre
     browL = <path d={`M ${cx - browDX - 8} ${browY} L ${cx - browDX + 7} ${browY - 5}`} stroke={ink} strokeWidth={browSw} strokeLinecap="round" />;
     browR = <path d={`M ${cx + browDX - 7} ${browY} L ${cx + browDX + 8} ${browY}`} stroke={ink} strokeWidth={browSw} strokeLinecap="round" />;
   } else {
-    // neutral / soft / smile / quiet — gentle raised brow
     browL = <path d={`M ${cx - browDX - 8} ${browY + 2} Q ${cx - browDX} ${browY - 3} ${cx - browDX + 7} ${browY}`} stroke={ink} strokeWidth={browSw} fill="none" strokeLinecap="round" />;
     browR = <path d={`M ${cx + browDX - 7} ${browY} Q ${cx + browDX} ${browY - 3} ${cx + browDX + 8} ${browY + 2}`} stroke={ink} strokeWidth={browSw} fill="none" strokeLinecap="round" />;
   }
 
-  // Mouth — simple
   const mouthY = cy + p.headR * 0.52;
   const mo = Math.max(0, Math.min(1, mouthOpen));
   let mouth: React.ReactNode = null;
   if (expression === "smile" || expression === "soft") {
-    mouth = <path d={`M ${cx - 11} ${mouthY} Q ${cx} ${mouthY + 8 + mo * 4} ${cx + 11} ${mouthY}`} stroke={ink} strokeWidth={LINE_THIN + 1} fill="none" strokeLinecap="round" />;
+    mouth = <path d={`M ${cx - 11} ${mouthY} Q ${cx} ${mouthY + 8 + mo * 4} ${cx + 11} ${mouthY}`} stroke={ink} strokeWidth={LINE_THIN} fill="none" strokeLinecap="round" />;
   } else if (expression === "angry") {
-    mouth = <path d={`M ${cx - 10} ${mouthY + 3} Q ${cx} ${mouthY - 5} ${cx + 10} ${mouthY + 3}`} stroke={ink} strokeWidth={LINE_THIN + 1} fill="none" strokeLinecap="round" />;
+    mouth = <path d={`M ${cx - 10} ${mouthY + 3} Q ${cx} ${mouthY - 5} ${cx + 10} ${mouthY + 3}`} stroke={ink} strokeWidth={LINE_THIN} fill="none" strokeLinecap="round" />;
   } else if (expression === "sad" || expression === "resigned" || expression === "worried") {
-    mouth = <path d={`M ${cx - 10} ${mouthY + 5} Q ${cx} ${mouthY - 2} ${cx + 10} ${mouthY + 5}`} stroke={ink} strokeWidth={LINE_THIN + 1} fill="none" strokeLinecap="round" />;
+    mouth = <path d={`M ${cx - 10} ${mouthY + 5} Q ${cx} ${mouthY - 2} ${cx + 10} ${mouthY + 5}`} stroke={ink} strokeWidth={LINE_THIN} fill="none" strokeLinecap="round" />;
   } else if (mo > 0.15) {
-    // talking / open mouth
     mouth = <ellipse cx={cx} cy={mouthY + 1} rx={6 + mo * 2} ry={2 + mo * 6} fill={ink} opacity={0.75} />;
   } else {
-    mouth = <path d={`M ${cx - 9} ${mouthY} L ${cx + 9} ${mouthY}`} stroke={ink} strokeWidth={LINE_THIN + 1} strokeLinecap="round" />;
+    mouth = <path d={`M ${cx - 9} ${mouthY} L ${cx + 9} ${mouthY}`} stroke={ink} strokeWidth={LINE_THIN} strokeLinecap="round" />;
   }
 
   return (
     <g>
-      {/* Head — simple circle/oval */}
+      {/* Head — round, thick outline, flat skin fill */}
       <ellipse cx={cx} cy={cy} rx={p.headR} ry={p.headR * 1.04} fill={d.skin} stroke={ink} strokeWidth={LINE} />
-      {/* soft cheek shadow */}
-      <ellipse cx={cx - p.headR * 0.5} cy={mouthY - 2} rx={p.headR * 0.3} ry={p.headR * 0.16} fill={d.skinShadow} opacity={0.2} />
-      <ellipse cx={cx + p.headR * 0.5} cy={mouthY - 2} rx={p.headR * 0.3} ry={p.headR * 0.16} fill={d.skinShadow} opacity={0.2} />
+      {/* soft cheek shadow (flat, no gradient feel) */}
+      <ellipse cx={cx - p.headR * 0.5} cy={mouthY - 2} rx={p.headR * 0.28} ry={p.headR * 0.14} fill={d.skinShadow} opacity={0.35} />
+      <ellipse cx={cx + p.headR * 0.5} cy={mouthY - 2} rx={p.headR * 0.28} ry={p.headR * 0.14} fill={d.skinShadow} opacity={0.35} />
       {browL}{browR}
-      {/* Eyes — simple dots */}
+      {/* Eyes — simple filled dots */}
       <circle cx={cx - eyeDX} cy={eyeY + droop} r={eyeR} fill={ink} />
       <circle cx={cx + eyeDX} cy={eyeY + droop} r={eyeR} fill={ink} />
       {/* eye highlights */}
@@ -189,7 +185,7 @@ function Head({ d, expression, mouthOpen }: { d: CharacterDef; expression: Expre
 }
 
 // ============================================================================
-// HAIR — simple shapes on top of the head
+// HAIR — simple filled shapes on top of the head, thick outline
 // ============================================================================
 function Hair({ d }: { d: CharacterDef }) {
   const ink = PALETTE.ink;
@@ -201,8 +197,8 @@ function Hair({ d }: { d: CharacterDef }) {
   if (d.hairStyle === "bun") {
     return (
       <g>
-        {/* hair cap */}
-        <path d={`M ${cx - r + 2} ${cy - r * 0.35} Q ${cx} ${cy - r * 1.45} ${cx + r - 2} ${cy - r * 0.35} Q ${cx + r * 0.5} ${cy - r * 0.7} ${cx} ${cy - r * 0.78} Q ${cx - r * 0.5} ${cy - r * 0.7} ${cx - r + 2} ${cy - r * 0.35} Z`} fill={d.hair} stroke={ink} strokeWidth={LINE} />
+        {/* hair cap — flat fill + thick outline */}
+        <path d={`M ${cx - r + 2} ${cy - r * 0.35} Q ${cx} ${cy - r * 1.45} ${cx + r - 2} ${cy - r * 0.35} Q ${cx + r * 0.5} ${cy - r * 0.7} ${cx} ${cy - r * 0.78} Q ${cx - r * 0.5} ${cy - r * 0.7} ${cx - r + 2} ${cy - r * 0.35} Z`} fill={d.hair} stroke={ink} strokeWidth={LINE} strokeLinejoin="round" />
         {/* bun */}
         <circle cx={cx} cy={cy - r * 1.3} r={r * 0.42} fill={d.hair} stroke={ink} strokeWidth={LINE} />
       </g>
@@ -211,20 +207,21 @@ function Hair({ d }: { d: CharacterDef }) {
   if (d.hairStyle === "long") {
     return (
       <g>
-        <path d={`M ${cx - r + 2} ${cy - r * 0.4} Q ${cx} ${cy - r * 1.5} ${cx + r - 2} ${cy - r * 0.4} L ${cx + r * 0.7} ${cy + r * 0.9} Q ${cx + r * 0.4} ${cy + r * 0.4} ${cx + r * 0.1} ${cy - r * 0.1} Q ${cx - r * 0.1} ${cy - r * 0.1} ${cx - r * 0.4} ${cy + r * 0.4} Q ${cx - r * 0.7} ${cy + r * 0.9} ${cx - r + 2} ${cy - r * 0.4} Z`} fill={d.hair} stroke={ink} strokeWidth={LINE} />
+        <path d={`M ${cx - r + 2} ${cy - r * 0.4} Q ${cx} ${cy - r * 1.5} ${cx + r - 2} ${cy - r * 0.4} L ${cx + r * 0.7} ${cy + r * 0.9} Q ${cx + r * 0.4} ${cy + r * 0.4} ${cx + r * 0.1} ${cy - r * 0.1} Q ${cx - r * 0.1} ${cy - r * 0.1} ${cx - r * 0.4} ${cy + r * 0.4} Q ${cx - r * 0.7} ${cy + r * 0.9} ${cx - r + 2} ${cy - r * 0.4} Z`} fill={d.hair} stroke={ink} strokeWidth={LINE} strokeLinejoin="round" />
       </g>
     );
   }
   // short — simple cap
   return (
     <g>
-      <path d={`M ${cx - r + 2} ${cy - r * 0.35} Q ${cx - r * 0.9} ${cy - r * 0.9} ${cx} ${cy - r * 1.1} Q ${cx + r * 0.9} ${cy - r * 0.9} ${cx + r - 2} ${cy - r * 0.35} Q ${cx + r * 0.4} ${cy - r * 0.6} ${cx} ${cy - r * 0.66} Q ${cx - r * 0.4} ${cy - r * 0.6} ${cx - r + 2} ${cy - r * 0.35} Z`} fill={d.hair} stroke={ink} strokeWidth={LINE} />
+      <path d={`M ${cx - r + 2} ${cy - r * 0.35} Q ${cx - r * 0.9} ${cy - r * 0.9} ${cx} ${cy - r * 1.1} Q ${cx + r * 0.9} ${cy - r * 0.9} ${cx + r - 2} ${cy - r * 0.35} Q ${cx + r * 0.4} ${cy - r * 0.6} ${cx} ${cy - r * 0.66} Q ${cx - r * 0.4} ${cy - r * 0.6} ${cx - r + 2} ${cy - r * 0.35} Z`} fill={d.hair} stroke={ink} strokeWidth={LINE} strokeLinejoin="round" />
     </g>
   );
 }
 
 // ============================================================================
-// BODY — simple rounded torso + lower garment (no neck, head sits on top)
+// BODY — filled garment: blouse torso (rounded) + sari trapezoid (wider below)
+// No neck — head sits directly on the blouse.
 // ============================================================================
 function Body({ d, bodyBob }: { d: CharacterDef; bodyBob: number }) {
   const ink = PALETTE.ink;
@@ -237,23 +234,23 @@ function Body({ d, bodyBob }: { d: CharacterDef; bodyBob: number }) {
 
   return (
     <g>
-      {/* Lower garment (sari/dhoti) — simple trapezoid from waist */}
-      <path d={`M ${-bodyW * 0.82} ${hipY - 2} L ${bodyW * 0.82} ${hipY - 2} L ${bodyW * 0.95} ${hipY + 22} Q 0 ${hipY + 30} ${-bodyW * 0.95} ${hipY + 22} Z`} fill={d.sari} stroke={ink} strokeWidth={LINE} strokeLinejoin="round" />
-      {/* garment border */}
-      <path d={`M ${-bodyW * 0.95} ${hipY + 22} Q 0 ${hipY + 30} ${bodyW * 0.95} ${hipY + 22}`} stroke={d.accent} strokeWidth={LINE_THIN + 1} fill="none" />
+      {/* Lower garment (sari/dhoti) — filled trapezoid, wider at hem, thick outline */}
+      <path d={`M ${-bodyW * 0.82} ${hipY - 2} L ${bodyW * 0.82} ${hipY - 2} L ${bodyW * 0.98} ${hipY + 24} Q 0 ${hipY + 32} ${-bodyW * 0.98} ${hipY + 24} Z`} fill={d.sari} stroke={ink} strokeWidth={LINE} strokeLinejoin="round" />
+      {/* garment hem border (accent) */}
+      <path d={`M ${-bodyW * 0.98} ${hipY + 24} Q 0 ${hipY + 32} ${bodyW * 0.98} ${hipY + 24}`} stroke={d.accent} strokeWidth={LINE_THIN} fill="none" strokeLinecap="round" />
 
-      {/* Torso — simple rounded rectangle (blouse) */}
+      {/* Torso — filled rounded blouse with thick outline */}
       <rect x={-bodyW} y={bodyTop} width={bodyW * 2} height={bodyH} rx={bodyW * 0.32} fill={d.blouse} stroke={ink} strokeWidth={LINE} />
-      {/* blouse neckline (simple curve) */}
+      {/* blouse neckline (simple curve, ink) */}
       <path d={`M ${-bodyW * 0.32} ${bodyTop + 4} Q 0 ${bodyTop + 14} ${bodyW * 0.32} ${bodyTop + 4}`} stroke={ink} strokeWidth={LINE_THIN} fill="none" />
-      {/* shoulder trim */}
-      <path d={`M ${-bodyW} ${bodyTop + 3} L ${bodyW} ${bodyTop + 3}`} stroke={d.accent} strokeWidth={LINE_THIN} fill="none" opacity={0.7} />
+      {/* shoulder trim (accent) */}
+      <path d={`M ${-bodyW} ${bodyTop + 3} L ${bodyW} ${bodyTop + 3}`} stroke={d.accent} strokeWidth={LINE_THIN} fill="none" opacity={0.85} />
     </g>
   );
 }
 
 // ============================================================================
-// ARM — stick + round wrist joint
+// ARM — filled stick (rounded rect) + round wrist joint (the hand)
 // angle: degrees from straight-down (positive = forward toward facing)
 // ============================================================================
 function Arm({ d, x, y, angle, len, width, wristR }: {
@@ -263,19 +260,34 @@ function Arm({ d, x, y, angle, len, width, wristR }: {
   const a = (angle * Math.PI) / 180;
   const wx = x + Math.sin(a) * len;
   const wy = y + Math.cos(a) * len;
+  // filled stick as a rounded rect oriented along the limb
+  const len2 = Math.hypot(wx - x, wy - y);
+  const ux = (wx - x) / len2, uy = (wy - y) / len2;       // unit vector
+  const px = -uy, py = ux;                                // perpendicular
+  const hw = width / 2;
+  const cx = (x + wx) / 2, cy = (y + wy) / 2;
+  const r = hw;
+  // rounded-rect path along the stick
+  const corners = [
+    [x + px * hw, y + py * hw],
+    [wx + px * hw, wy + py * hw],
+    [wx - px * hw, wy - py * hw],
+    [x - px * hw, y - py * hw],
+  ];
+  const [a0, a1, a2, a3] = corners;
+  const path = `M ${a0[0] + px * r} ${a0[1] + py * r} L ${a1[0] - px * r} ${a1[1] - py * r} Q ${a1[0]} ${a1[1]} ${a1[0] + px * r} ${a1[1] + py * r} L ${a2[0] + px * r} ${a2[1] + py * r} Q ${a2[0]} ${a2[1]} ${a2[0] - px * r} ${a2[1] - py * r} L ${a3[0] - px * r} ${a3[1] - py * r} Q ${a3[0]} ${a3[1]} ${a3[0] + px * r} ${a3[1] + py * r} Z`;
   return (
     <g>
-      {/* stick */}
-      <line x1={x} y1={y} x2={wx} y2={wy} stroke={d.skin} strokeWidth={width} strokeLinecap="round" />
-      <line x1={x} y1={y} x2={wx} y2={wy} stroke={ink} strokeWidth={1.5} strokeLinecap="round" opacity={0.5} />
+      {/* filled arm stick */}
+      <path d={path} fill={d.skin} stroke={ink} strokeWidth={LINE} strokeLinejoin="round" />
       {/* round wrist joint (the hand) */}
-      <circle cx={wx} cy={wy} r={wristR} fill={d.skin} stroke={ink} strokeWidth={LINE_THIN} />
+      <circle cx={wx} cy={wy} r={wristR} fill={d.skin} stroke={ink} strokeWidth={LINE} />
     </g>
   );
 }
 
 // ============================================================================
-// LEG — stick + round ankle joint + small foot
+// LEG — filled stick (sariDeep) + round ankle joint + small foot
 // ============================================================================
 function Leg({ d, x, y, angle, len, width, ankleR }: {
   d: CharacterDef; x: number; y: number; angle: number; len: number; width: number; ankleR: number;
@@ -284,15 +296,27 @@ function Leg({ d, x, y, angle, len, width, ankleR }: {
   const a = (angle * Math.PI) / 180;
   const ax = x + Math.sin(a) * len;
   const ay = y + Math.cos(a) * len;
+  const len2 = Math.hypot(ax - x, ay - y);
+  const ux = (ax - x) / len2, uy = (ay - y) / len2;
+  const px = -uy, py = ux;
+  const hw = width / 2;
+  const r = hw;
+  const corners = [
+    [x + px * hw, y + py * hw],
+    [ax + px * hw, ay + py * hw],
+    [ax - px * hw, ay - py * hw],
+    [x - px * hw, y - py * hw],
+  ];
+  const [b0, b1, b2, b3] = corners;
+  const path = `M ${b0[0] + px * r} ${b0[1] + py * r} L ${b1[0] - px * r} ${b1[1] - py * r} Q ${b1[0]} ${b1[1]} ${b1[0] + px * r} ${b1[1] + py * r} L ${b2[0] + px * r} ${b2[1] + py * r} Q ${b2[0]} ${b2[1]} ${b2[0] - px * r} ${b2[1] - py * r} L ${b3[0] - px * r} ${b3[1] - py * r} Q ${b3[0]} ${b3[1]} ${b3[0] + px * r} ${b3[1] + py * r} Z`;
   return (
     <g>
-      {/* stick */}
-      <line x1={x} y1={y} x2={ax} y2={ay} stroke={d.sariDeep} strokeWidth={width} strokeLinecap="round" />
-      <line x1={x} y1={y} x2={ax} y2={ay} stroke={ink} strokeWidth={1.5} strokeLinecap="round" opacity={0.5} />
+      {/* filled leg stick */}
+      <path d={path} fill={d.sariDeep} stroke={ink} strokeWidth={LINE} strokeLinejoin="round" />
       {/* round ankle joint */}
-      <circle cx={ax} cy={ay} r={ankleR} fill={d.skin} stroke={ink} strokeWidth={LINE_THIN} />
-      {/* small foot */}
-      <ellipse cx={ax + Math.sin(a) * (ankleR + 3)} cy={ay + 2} rx={ankleR + 4} ry={4} fill={ink} />
+      <circle cx={ax} cy={ay} r={ankleR} fill={d.skin} stroke={ink} strokeWidth={LINE} />
+      {/* small foot — dark ellipse */}
+      <ellipse cx={ax + Math.sin(a) * (ankleR + 3)} cy={ay + 3} rx={ankleR + 5} ry={4.5} fill={ink} />
     </g>
   );
 }
@@ -305,8 +329,7 @@ function poseAngles(d: CharacterDef, pose: Pose, armGesture: NonNullable<CharPro
   const wp = walkPhase || 0;
   const swing = Math.sin(wp * Math.PI * 2);
 
-  // default: arms straight down, legs straight
-  let armL = 4, armR = -4;            // slight natural splay
+  let armL = 4, armR = -4;
   let legL = 2, legR = -2;
   let bodyBob = 0;
 
@@ -317,28 +340,26 @@ function poseAngles(d: CharacterDef, pose: Pose, armGesture: NonNullable<CharPro
     legR = -18 * swing;
     bodyBob = Math.abs(swing) * 3;
   } else if (pose === "standTalk") {
-    armL = 6; armR = -12;             // right arm slightly forward
+    armL = 6; armR = -12;
   } else if (pose === "idle") {
     armL = 5; armR = -5;
-    // subtle breathing bob
     bodyBob = Math.sin(wp * Math.PI * 2) * 1.2;
   } else if (pose === "armsDown") {
     armL = 2; armR = -2;
   } else if (pose === "holding") {
-    armL = 38; armR = 34;             // both arms forward (holding something)
+    armL = 38; armR = 34;
   } else if (pose === "sewing") {
-    armL = 48; armR = 40;             // both arms forward-down toward work
+    armL = 48; armR = 40;
   } else if (pose === "pointing") {
-    armL = 6; armR = 70;              // right arm extended forward
+    armL = 6; armR = 70;
   } else if (pose === "handOnHead") {
-    armL = 110; armR = 6;             // left arm up to head
+    armL = 110; armR = 6;
   } else if (pose === "sit") {
     armL = 20; armR = 16;
-    legL = 55; legR = 50;             // legs bent forward
-    bodyBob = 26;                     // body lowered
+    legL = 55; legR = 50;
+    bodyBob = 26;
   }
 
-  // armGesture overrides / refinements
   if (armGesture === "up") {
     armL = 110; armR = 100;
   } else if (armGesture === "forward") {
@@ -350,7 +371,6 @@ function poseAngles(d: CharacterDef, pose: Pose, armGesture: NonNullable<CharPro
   } else if (armGesture === "pointing") {
     armR = 70;
   } else if (armGesture === "down") {
-    armL = Math.min(armL, 8); armR = Math.min(-armR, 8) * -1;
     armL = 4; armR = -4;
   }
 
@@ -365,12 +385,10 @@ export const Character: React.FC<CharProps> = ({
   walkPhase = 0, armGesture = "down", scale = 1, x = 0, y = 0,
   mouthOpen = 0, opacity = 1,
 }) => {
-  const ink = PALETTE.ink;
   const p = prop(def);
   const { armL, armR, legL, legR, bodyBob } = poseAngles(def, pose, armGesture, walkPhase);
   const flip = facing === "left" ? -1 : 1;
 
-  // Arm/leg attach points (body-local), account for body bob
   const shoulY = p.shoulY - bodyBob;
   const hipY = p.hipY - bodyBob;
 

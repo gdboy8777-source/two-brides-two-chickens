@@ -10,9 +10,9 @@ export const PALETTE = {
   creamDeep: "#E4D6BC",
   paper: "#F4EADD",
   sand: "#D9C8A8",
-  // Line work (consistent, rounded)
-  ink: "#283B42",
-  inkSoft: "#4A5C61",
+  // Line work — dark maroon-brown outline (matches reference flat-illustration style)
+  ink: "#2B1F22",
+  inkSoft: "#4A3A3E",
   // Earth / warm neutrals
   clay: "#BF8B6C",
   clayDeep: "#A87459",
