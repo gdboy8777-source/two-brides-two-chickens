@@ -4,6 +4,7 @@ node_modules/
 # Build output
 dist/
 out/
+assemble/
 
 # Render caches
 .remotion/

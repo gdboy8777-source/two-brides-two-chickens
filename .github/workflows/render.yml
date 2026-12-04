@@ -73,24 +73,29 @@ jobs:
       - name: Download all chunks
         uses: actions/download-artifact@v4
         with:
-          path: dist
+          path: chunks
           pattern: chunk-*
-          merge-multiple: false
+          merge-multiple: true
 
-      - name: List chunks
-        run: ls -la dist/chunk-*.mp4
+      - name: Locate chunk files
+        run: |
+          mapfile -t files < <(find chunks -name 'chunk-*.mp4' | sort)
+          echo "Found chunk files:"
+          printf '%s\n' "${files[@]}"
+          test "${#files[@]}" -eq 5
 
       - name: Concatenate chunks
-        working-directory: dist
         run: |
-          printf "file 'chunk-0.mp4'\nfile 'chunk-1.mp4'\nfile 'chunk-2.mp4'\nfile 'chunk-3.mp4'\nfile 'chunk-4.mp4'\n" > concat.txt
-          ffmpeg -y -f concat -safe 0 -i concat.txt -c copy two-brides-two-chickens.mp4
-          ffprobe -v error -show_entries format=duration -of csv=p=0 two-brides-two-chickens.mp4
+          mkdir -p dist
+          mapfile -t files < <(find chunks -name 'chunk-*.mp4' | sort)
+          : > concat.txt
+          for f in "${files[@]}"; do echo "file '$f'" >> concat.txt; done
+          ffmpeg -y -f concat -safe 0 -i concat.txt -c copy dist/two-brides-two-chickens.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 dist/two-brides-two-chickens.mp4
 
       - name: Verify duration (~813.78s)
-        working-directory: dist
         run: |
-          DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 two-brides-two-chickens.mp4)
+          DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 dist/two-brides-two-chickens.mp4)
           echo "Duration: $DUR"
           python3 -c "import sys; d=float('$DUR'); sys.exit(0 if 810 <= d <= 820 else 1)"
 
