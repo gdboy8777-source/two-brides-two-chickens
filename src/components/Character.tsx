@@ -1,12 +1,16 @@
-// =============================================================================
-// CHARACTER SYSTEM — original code-authored SVG characters
-// Shared skeleton with per-character color/prop customization.
-// Supports: expression, pose, facing direction, walk cycle, gestures.
-// =============================================================================
+// ============================================================================
+// CHARACTER SYSTEM — simple basic-shapes characters (restarted)
+// Design rules:
+//   • Head = simple circle/oval, no neck — head sits directly on the body
+//   • Body = basic rounded shape
+//   • Arms & legs = sticks, with a round circle at each wrist / ankle joint
+//   • Face = simple dots (eyes) + simple brows/mouth for expression & lip-sync
+// Keeps the same CHARACTERS definitions + prop API so all scenes still work.
+// ============================================================================
 import React from "react";
-import { PALETTE, LINE } from "../design/palette";
+import { PALETTE, LINE, LINE_THIN } from "../design/palette";
 
-// Character definitions: colors, proportions, clothing, hair
+// Character definitions: colors, proportions, clothing, hair (unchanged)
 export type CharacterDef = {
   id: string;
   skin: string;
@@ -86,284 +90,308 @@ type CharProps = {
   opacity?: number;
 };
 
-// --- Helper: build a rounded path for a limb segment ---
-function limb(d: string, fill: string, stroke: string, sw = LINE) {
-  return <path d={d} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" strokeLinecap="round" />;
+// ============================================================================
+// Proportions — local coords, head at top, feet at bottom (~155px tall @1)
+// ============================================================================
+const isChild = (d: CharacterDef) => d.age === "child4" || d.age === "child6";
+const isElder = (d: CharacterDef) => d.age === "elder";
+
+// Per-character proportions (scaled by build/age)
+function prop(d: CharacterDef) {
+  const child = isChild(d);
+  const elder = isElder(d);
+  const headR = child ? 30 : (elder ? 28 : 26);          // head radius
+  const headCY = -headR - 2;                              // head center y (top at -2*headR-2)
+  const bodyTop = -4;                                     // body top (head sits directly on it)
+  const bodyW = child ? 46 : (elder ? 56 : 50);          // torso half-width
+  const bodyH = child ? 44 : 52;                          // torso height
+  const hipY = bodyTop + bodyH;                           // hip line
+  const shoulDX = bodyW - 2;                               // arm attach x (±)
+  const shoulY = bodyTop + 6;                              // arm attach y
+  const hipDX = child ? 10 : 12;                           // leg attach x (±)
+  const armLen = child ? 40 : 46;                          // arm stick length
+  const legLen = child ? 38 : 46;                          // leg stick length
+  const armW = child ? 6 : 7;                               // arm stick width
+  const legW = child ? 7 : 8;                               // leg stick width
+  const wristR = child ? 7 : 8;                            // wrist joint radius
+  const ankleR = child ? 6 : 7;                            // ankle joint radius
+  return { child, elder, headR, headCY, bodyTop, bodyW, bodyH, hipY, shoulDX, shoulY, hipDX, armLen, legLen, armW, legW, wristR, ankleR };
 }
 
-// =============================================================================
-// HEAD + FACE — shared across all characters, parameterized by expression
-// =============================================================================
-function Face({ def, expression, mouthOpen }: { def: CharacterDef; expression: Expression; mouthOpen: number }) {
+// ============================================================================
+// HEAD + FACE — simple circle, dots for eyes, simple brows/mouth
+// ============================================================================
+function Head({ d, expression, mouthOpen }: { d: CharacterDef; expression: Expression; mouthOpen: number }) {
   const ink = PALETTE.ink;
-  const skin = def.skin;
-  const skinS = def.skinShadow;
-  // Head geometry (local coords, head ~ 120 wide)
-  const headCX = 0, headCY = -88;
-  const eyeY = headCY + 8;
-  const eyeDX = 26;
-  const mouthY = headCY + 42;
+  const p = prop(d);
+  const cx = 0, cy = p.headCY;
 
-  // Expression-driven features
+  // Eyes — simple dots, look slightly toward facing (handled by flip)
+  const eyeDX = p.headR * 0.42;
+  const eyeY = cy + p.headR * 0.18;
+  const eyeR = p.child ? 3.2 : 3.8;
+  const droop = (expression === "sad" || expression === "worried" || expression === "resigned") ? 2 : 0;
+
+  // Brows — simple lines for expression
+  const browY = eyeY - p.headR * 0.32;
+  const browDX = eyeDX;
   let browL: React.ReactNode = null, browR: React.ReactNode = null;
-  let mouth: React.ReactNode = null;
-  let eyes: React.ReactNode = null;
-
-  const eyeOpen = expression === "sad" || expression === "worried" || expression === "resigned" ? 0.7 : 1;
-
-  // Eyes
-  eyes = (
-    <>
-      {/* eye whites */}
-      <ellipse cx={headCX - eyeDX} cy={eyeY} rx={11} ry={13 * eyeOpen} fill={PALETTE.white} stroke={ink} strokeWidth={LINE_HAIR} />
-      <ellipse cx={headCX + eyeDX} cy={eyeY} rx={11} ry={13 * eyeOpen} fill={PALETTE.white} stroke={ink} strokeWidth={LINE_HAIR} />
-      {/* iris */}
-      <circle cx={headCX - eyeDX} cy={eyeY + 1} r={6} fill={ink} />
-      <circle cx={headCX + eyeDX} cy={eyeY + 1} r={6} fill={ink} />
-      {/* highlight */}
-      <circle cx={headCX - eyeDX - 2} cy={eyeY - 2} r={2} fill={PALETTE.white} />
-      <circle cx={headCX + eyeDX - 2} cy={eyeY - 2} r={2} fill={PALETTE.white} />
-      {/* eyelid for sad/tired */}
-      {(expression === "sad" || expression === "worried" || expression === "resigned") && (
-        <>
-          <path d={`M ${headCX - eyeDX - 11} ${eyeY - 13*eyeOpen} Q ${headCX - eyeDX} ${eyeY - 18} ${headCX - eyeDX + 11} ${eyeY - 13*eyeOpen}`} fill="none" stroke={ink} strokeWidth={LINE} />
-          <path d={`M ${headCX + eyeDX - 11} ${eyeY - 13*eyeOpen} Q ${headCX + eyeDX} ${eyeY - 18} ${headCX + eyeDX + 11} ${eyeY - 13*eyeOpen}`} fill="none" stroke={ink} strokeWidth={LINE} />
-        </>
-      )}
-    </>
-  );
-
-  // Eyebrows
-  const browY = eyeY - 20;
-  switch (expression) {
-    case "angry":
-      browL = <path d={`M ${headCX - eyeDX - 13} ${browY + 6} Q ${headCX - eyeDX} ${browY - 4} ${headCX - eyeDX + 13} ${browY + 2}`} fill="none" stroke={ink} strokeWidth={LINE} />;
-      browR = <path d={`M ${headCX + eyeDX - 13} ${browY + 2} Q ${headCX + eyeDX} ${browY - 4} ${headCX + eyeDX + 13} ${browY + 6}`} fill="none" stroke={ink} strokeWidth={LINE} />;
-      break;
-    case "sad":
-    case "resigned":
-      browL = <path d={`M ${headCX - eyeDX - 13} ${browY - 3} Q ${headCX - eyeDX} ${browY + 4} ${headCX - eyeDX + 13} ${browY - 2}`} fill="none" stroke={ink} strokeWidth={LINE} />;
-      browR = <path d={`M ${headCX + eyeDX - 13} ${browY - 2} Q ${headCX + eyeDX} ${browY + 4} ${headCX + eyeDX + 13} ${browY - 3}`} fill="none" stroke={ink} strokeWidth={LINE} />;
-      break;
-    case "thinking":
-      browL = <path d={`M ${headCX - eyeDX - 13} ${browY} Q ${headCX - eyeDX} ${browY - 6} ${headCX - eyeDX + 13} ${browY}`} fill="none" stroke={ink} strokeWidth={LINE} />;
-      browR = <path d={`M ${headCX + eyeDX - 13} ${browY} Q ${headCX + eyeDX} ${browY - 6} ${headCX + eyeDX + 13} ${browY}`} fill="none" stroke={ink} strokeWidth={LINE} />;
-      break;
-    case "soft":
-    case "smile":
-      browL = <path d={`M ${headCX - eyeDX - 13} ${browY + 2} Q ${headCX - eyeDX} ${browY - 4} ${headCX - eyeDX + 13} ${browY}`} fill="none" stroke={ink} strokeWidth={LINE} />;
-      browR = <path d={`M ${headCX + eyeDX - 13} ${browY} Q ${headCX + eyeDX} ${browY - 4} ${headCX + eyeDX + 13} ${browY + 2}`} fill="none" stroke={ink} strokeWidth={LINE} />;
-      break;
-    default:
-      browL = <path d={`M ${headCX - eyeDX - 13} ${browY + 2} Q ${headCX - eyeDX} ${browY - 3} ${headCX - eyeDX + 13} ${browY + 1}`} fill="none" stroke={ink} strokeWidth={LINE} />;
-      browR = <path d={`M ${headCX + eyeDX - 13} ${browY + 1} Q ${headCX + eyeDX} ${browY - 3} ${headCX + eyeDX + 13} ${browY + 2}`} fill="none" stroke={ink} strokeWidth={LINE} />;
-  }
-
-  // Mouth
-  const mo = Math.max(0, Math.min(1, mouthOpen));
-  if (expression === "smile" || expression === "soft") {
-    mouth = <path d={`M ${headCX - 18} ${mouthY} Q ${headCX} ${mouthY + 14 + mo * 8} ${headCX + 18} ${mouthY}`} fill="none" stroke={ink} strokeWidth={LINE} strokeLinecap="round" />;
-  } else if (expression === "angry") {
-    mouth = <path d={`M ${headCX - 16} ${mouthY + 4} Q ${headCX} ${mouthY - 8} ${headCX + 16} ${mouthY + 4}`} fill="none" stroke={ink} strokeWidth={LINE} strokeLinecap="round" />;
-  } else if (expression === "sad" || expression === "resigned") {
-    mouth = <path d={`M ${headCX - 16} ${mouthY + 8} Q ${headCX} ${mouthY - 4} ${headCX + 16} ${mouthY + 8}`} fill="none" stroke={ink} strokeWidth={LINE} strokeLinecap="round" />;
-  } else if (expression === "thinking" || expression === "quiet") {
-    mouth = <path d={`M ${headCX - 14} ${mouthY + 2} L ${headCX + 14} ${mouthY + 2}`} fill="none" stroke={ink} strokeWidth={LINE} strokeLinecap="round" />;
+  const browSw = LINE_THIN + 1;
+  if (expression === "angry") {
+    browL = <path d={`M ${cx - browDX - 8} ${browY + 5} L ${cx - browDX + 7} ${browY - 2}`} stroke={ink} strokeWidth={browSw} strokeLinecap="round" />;
+    browR = <path d={`M ${cx + browDX - 7} ${browY - 2} L ${cx + browDX + 8} ${browY + 5}`} stroke={ink} strokeWidth={browSw} strokeLinecap="round" />;
+  } else if (expression === "sad" || expression === "resigned" || expression === "worried") {
+    browL = <path d={`M ${cx - browDX - 8} ${browY - 3} L ${cx - browDX + 7} ${browY + 3}`} stroke={ink} strokeWidth={browSw} strokeLinecap="round" />;
+    browR = <path d={`M ${cx + browDX - 7} ${browY + 3} L ${cx + browDX + 8} ${browY - 3}`} stroke={ink} strokeWidth={browSw} strokeLinecap="round" />;
+  } else if (expression === "thinking") {
+    browL = <path d={`M ${cx - browDX - 8} ${browY} L ${cx - browDX + 7} ${browY - 5}`} stroke={ink} strokeWidth={browSw} strokeLinecap="round" />;
+    browR = <path d={`M ${cx + browDX - 7} ${browY} L ${cx + browDX + 8} ${browY}`} stroke={ink} strokeWidth={browSw} strokeLinecap="round" />;
   } else {
-    // neutral / talking: simple line that opens with mouthOpen
-    if (mo > 0.1) {
-      mouth = <ellipse cx={headCX} cy={mouthY + 2} rx={9 + mo * 3} ry={2 + mo * 7} fill={PALETTE.ink} opacity={0.7} />;
-    } else {
-      mouth = <path d={`M ${headCX - 14} ${mouthY} L ${headCX + 14} ${mouthY}`} fill="none" stroke={ink} strokeWidth={LINE} strokeLinecap="round" />;
-    }
+    // neutral / soft / smile / quiet — gentle raised brow
+    browL = <path d={`M ${cx - browDX - 8} ${browY + 2} Q ${cx - browDX} ${browY - 3} ${cx - browDX + 7} ${browY}`} stroke={ink} strokeWidth={browSw} fill="none" strokeLinecap="round" />;
+    browR = <path d={`M ${cx + browDX - 7} ${browY} Q ${cx + browDX} ${browY - 3} ${cx + browDX + 8} ${browY + 2}`} stroke={ink} strokeWidth={browSw} fill="none" strokeLinecap="round" />;
   }
 
-  // Nose
-  const nose = <path d={`M ${headCX} ${eyeY + 14} Q ${headCX - 4} ${mouthY - 12} ${headCX - 2} ${mouthY - 4} Q ${headCX} ${mouthY - 2} ${headCX + 2} ${mouthY - 4}`} fill="none" stroke={ink} strokeWidth={LINE_HAIR} strokeLinecap="round" />;
-
-  // Ears
-  const ears = (
-    <>
-      <ellipse cx={headCX - 44} cy={eyeY} rx={8} ry={14} fill={skin} stroke={ink} strokeWidth={LINE_HAIR} />
-      <ellipse cx={headCX + 44} cy={eyeY} rx={8} ry={14} fill={skin} stroke={ink} strokeWidth={LINE_HAIR} />
-    </>
-  );
+  // Mouth — simple
+  const mouthY = cy + p.headR * 0.52;
+  const mo = Math.max(0, Math.min(1, mouthOpen));
+  let mouth: React.ReactNode = null;
+  if (expression === "smile" || expression === "soft") {
+    mouth = <path d={`M ${cx - 11} ${mouthY} Q ${cx} ${mouthY + 8 + mo * 4} ${cx + 11} ${mouthY}`} stroke={ink} strokeWidth={LINE_THIN + 1} fill="none" strokeLinecap="round" />;
+  } else if (expression === "angry") {
+    mouth = <path d={`M ${cx - 10} ${mouthY + 3} Q ${cx} ${mouthY - 5} ${cx + 10} ${mouthY + 3}`} stroke={ink} strokeWidth={LINE_THIN + 1} fill="none" strokeLinecap="round" />;
+  } else if (expression === "sad" || expression === "resigned" || expression === "worried") {
+    mouth = <path d={`M ${cx - 10} ${mouthY + 5} Q ${cx} ${mouthY - 2} ${cx + 10} ${mouthY + 5}`} stroke={ink} strokeWidth={LINE_THIN + 1} fill="none" strokeLinecap="round" />;
+  } else if (mo > 0.15) {
+    // talking / open mouth
+    mouth = <ellipse cx={cx} cy={mouthY + 1} rx={6 + mo * 2} ry={2 + mo * 6} fill={ink} opacity={0.75} />;
+  } else {
+    mouth = <path d={`M ${cx - 9} ${mouthY} L ${cx + 9} ${mouthY}`} stroke={ink} strokeWidth={LINE_THIN + 1} strokeLinecap="round" />;
+  }
 
   return (
     <g>
-      {ears}
-      {/* Head shape */}
-      <ellipse cx={headCX} cy={headCY} rx={48} ry={56} fill={skin} stroke={ink} strokeWidth={LINE} />
-      {/* Cheek shadow */}
-      <ellipse cx={headCX - 30} cy={mouthY - 6} rx={14} ry={8} fill={skinS} opacity={0.25} />
-      <ellipse cx={headCX + 30} cy={mouthY - 6} rx={14} ry={8} fill={skinS} opacity={0.25} />
+      {/* Head — simple circle/oval */}
+      <ellipse cx={cx} cy={cy} rx={p.headR} ry={p.headR * 1.04} fill={d.skin} stroke={ink} strokeWidth={LINE} />
+      {/* soft cheek shadow */}
+      <ellipse cx={cx - p.headR * 0.5} cy={mouthY - 2} rx={p.headR * 0.3} ry={p.headR * 0.16} fill={d.skinShadow} opacity={0.2} />
+      <ellipse cx={cx + p.headR * 0.5} cy={mouthY - 2} rx={p.headR * 0.3} ry={p.headR * 0.16} fill={d.skinShadow} opacity={0.2} />
       {browL}{browR}
-      {eyes}
-      {nose}
+      {/* Eyes — simple dots */}
+      <circle cx={cx - eyeDX} cy={eyeY + droop} r={eyeR} fill={ink} />
+      <circle cx={cx + eyeDX} cy={eyeY + droop} r={eyeR} fill={ink} />
+      {/* eye highlights */}
+      <circle cx={cx - eyeDX - 1} cy={eyeY + droop - 1} r={eyeR * 0.35} fill={PALETTE.white} />
+      <circle cx={cx + eyeDX - 1} cy={eyeY + droop - 1} r={eyeR * 0.35} fill={PALETTE.white} />
       {mouth}
     </g>
   );
 }
 
-// =============================================================================
-// HAIR — parameterized by style
-// =============================================================================
-function Hair({ def }: { def: CharacterDef }) {
+// ============================================================================
+// HAIR — simple shapes on top of the head
+// ============================================================================
+function Hair({ d }: { d: CharacterDef }) {
   const ink = PALETTE.ink;
-  const hx = 0, hy = -88;
-  if (def.hairStyle === "bald") return null;
-  if (def.hairStyle === "bun") {
+  const p = prop(d);
+  const cx = 0, cy = p.headCY;
+  const r = p.headR;
+  if (d.hairStyle === "bald") return null;
+
+  if (d.hairStyle === "bun") {
     return (
       <g>
-        <path d={`M ${hx - 50} ${hy - 18} Q ${hx} ${hy - 78} ${hx + 50} ${hy - 18} Q ${hx + 40} ${hy - 10} ${hx} ${hy - 14} Q ${hx - 40} ${hy - 10} ${hx - 50} ${hy - 18}Z`} fill={def.hair} stroke={ink} strokeWidth={LINE} />
-        <ellipse cx={hx} cy={hy - 62} rx={20} ry={18} fill={def.hair} stroke={ink} strokeWidth={LINE} />
-        <path d={`M ${hx - 16} ${hy - 48} Q ${hx} ${hy - 58} ${hx + 16} ${hy - 48}`} fill="none" stroke={ink} strokeWidth={LINE_HAIR} />
+        {/* hair cap */}
+        <path d={`M ${cx - r + 2} ${cy - r * 0.35} Q ${cx} ${cy - r * 1.45} ${cx + r - 2} ${cy - r * 0.35} Q ${cx + r * 0.5} ${cy - r * 0.7} ${cx} ${cy - r * 0.78} Q ${cx - r * 0.5} ${cy - r * 0.7} ${cx - r + 2} ${cy - r * 0.35} Z`} fill={d.hair} stroke={ink} strokeWidth={LINE} />
+        {/* bun */}
+        <circle cx={cx} cy={cy - r * 1.3} r={r * 0.42} fill={d.hair} stroke={ink} strokeWidth={LINE} />
       </g>
     );
   }
-  if (def.hairStyle === "long") {
+  if (d.hairStyle === "long") {
     return (
       <g>
-        <path d={`M ${hx - 50} ${hy - 18} Q ${hx} ${hy - 78} ${hx + 50} ${hy - 18} Q ${hx + 56} ${hy + 20} ${hx + 44} ${hy + 50} L ${hx + 20} ${hy + 40} Q ${hx + 30} ${hy + 10} ${hx} ${hy - 10} Q ${hx - 30} ${hy + 10} ${hx - 20} ${hy + 40} L ${hx - 44} ${hy + 50} Q ${hx - 56} ${hy + 20} ${hx - 50} ${hy - 18}Z`} fill={def.hair} stroke={ink} strokeWidth={LINE} />
-        <path d={`M ${hx - 20} ${hy + 30} Q ${hx} ${hy + 20} ${hx + 20} ${hy + 30}`} fill="none" stroke={ink} strokeWidth={LINE_HAIR} opacity={0.5} />
+        <path d={`M ${cx - r + 2} ${cy - r * 0.4} Q ${cx} ${cy - r * 1.5} ${cx + r - 2} ${cy - r * 0.4} L ${cx + r * 0.7} ${cy + r * 0.9} Q ${cx + r * 0.4} ${cy + r * 0.4} ${cx + r * 0.1} ${cy - r * 0.1} Q ${cx - r * 0.1} ${cy - r * 0.1} ${cx - r * 0.4} ${cy + r * 0.4} Q ${cx - r * 0.7} ${cy + r * 0.9} ${cx - r + 2} ${cy - r * 0.4} Z`} fill={d.hair} stroke={ink} strokeWidth={LINE} />
       </g>
     );
   }
-  // short
+  // short — simple cap
   return (
     <g>
-      <path d={`M ${hx - 48} ${hy - 14} Q ${hx - 50} ${hy - 60} ${hx} ${hy - 74} Q ${hx + 50} ${hy - 60} ${hx + 48} ${hy - 14} Q ${hx + 30} ${hy - 22} ${hx + 10} ${hy - 18} Q ${hx - 10} ${hy - 22} ${hx - 30} ${hy - 16} Z`} fill={def.hair} stroke={ink} strokeWidth={LINE} />
-      {/* sideburns */}
-      <path d={`M ${hx - 48} ${hy - 14} L ${hx - 46} ${hy + 6}`} fill="none" stroke={def.hair} strokeWidth={6} strokeLinecap="round" />
-      <path d={`M ${hx + 48} ${hy - 14} L ${hx + 46} ${hy + 6}`} fill="none" stroke={def.hair} strokeWidth={6} strokeLinecap="round" />
+      <path d={`M ${cx - r + 2} ${cy - r * 0.35} Q ${cx - r * 0.9} ${cy - r * 0.9} ${cx} ${cy - r * 1.1} Q ${cx + r * 0.9} ${cy - r * 0.9} ${cx + r - 2} ${cy - r * 0.35} Q ${cx + r * 0.4} ${cy - r * 0.6} ${cx} ${cy - r * 0.66} Q ${cx - r * 0.4} ${cy - r * 0.6} ${cx - r + 2} ${cy - r * 0.35} Z`} fill={d.hair} stroke={ink} strokeWidth={LINE} />
     </g>
   );
 }
 
-const LINE_HAIR = 2;
-
-// =============================================================================
-// BODY — torso, arms, legs, clothing. Parameterized by pose & walk phase.
-// =============================================================================
-function Body({ def, pose, armGesture, walkPhase }: { def: CharacterDef; pose: Pose; armGesture: NonNullable<CharProps["armGesture"]>; walkPhase: number }) {
+// ============================================================================
+// BODY — simple rounded torso + lower garment (no neck, head sits on top)
+// ============================================================================
+function Body({ d, bodyBob }: { d: CharacterDef; bodyBob: number }) {
   const ink = PALETTE.ink;
-  const skin = def.skin;
-  const blouse = def.blouse;
-  const sari = def.sari;
-  const sariDeep = def.sariDeep;
-  const accent = def.accent;
-  const isChild = def.age === "child4" || def.age === "child6";
-  const isElder = def.age === "elder";
+  const p = prop(d);
+  const bob = bodyBob;
+  const bodyTop = p.bodyTop - bob;
+  const hipY = p.hipY - bob;
+  const bodyW = p.bodyW;
+  const bodyH = p.bodyH;
 
-  // Proportions
-  const torsoTop = -50;       // shoulder line
-  const hipY = -10;           // hip line
-  const neckY = -70;
-  const shoulderW = isChild ? 52 : (isElder ? 64 : 58);
-  const torsoW = shoulderW * 0.82;
+  return (
+    <g>
+      {/* Lower garment (sari/dhoti) — simple trapezoid from waist */}
+      <path d={`M ${-bodyW * 0.82} ${hipY - 2} L ${bodyW * 0.82} ${hipY - 2} L ${bodyW * 0.95} ${hipY + 22} Q 0 ${hipY + 30} ${-bodyW * 0.95} ${hipY + 22} Z`} fill={d.sari} stroke={ink} strokeWidth={LINE} strokeLinejoin="round" />
+      {/* garment border */}
+      <path d={`M ${-bodyW * 0.95} ${hipY + 22} Q 0 ${hipY + 30} ${bodyW * 0.95} ${hipY + 22}`} stroke={d.accent} strokeWidth={LINE_THIN + 1} fill="none" />
 
-  // Walk cycle: leg swing
+      {/* Torso — simple rounded rectangle (blouse) */}
+      <rect x={-bodyW} y={bodyTop} width={bodyW * 2} height={bodyH} rx={bodyW * 0.32} fill={d.blouse} stroke={ink} strokeWidth={LINE} />
+      {/* blouse neckline (simple curve) */}
+      <path d={`M ${-bodyW * 0.32} ${bodyTop + 4} Q 0 ${bodyTop + 14} ${bodyW * 0.32} ${bodyTop + 4}`} stroke={ink} strokeWidth={LINE_THIN} fill="none" />
+      {/* shoulder trim */}
+      <path d={`M ${-bodyW} ${bodyTop + 3} L ${bodyW} ${bodyTop + 3}`} stroke={d.accent} strokeWidth={LINE_THIN} fill="none" opacity={0.7} />
+    </g>
+  );
+}
+
+// ============================================================================
+// ARM — stick + round wrist joint
+// angle: degrees from straight-down (positive = forward toward facing)
+// ============================================================================
+function Arm({ d, x, y, angle, len, width, wristR }: {
+  d: CharacterDef; x: number; y: number; angle: number; len: number; width: number; wristR: number;
+}) {
+  const ink = PALETTE.ink;
+  const a = (angle * Math.PI) / 180;
+  const wx = x + Math.sin(a) * len;
+  const wy = y + Math.cos(a) * len;
+  return (
+    <g>
+      {/* stick */}
+      <line x1={x} y1={y} x2={wx} y2={wy} stroke={d.skin} strokeWidth={width} strokeLinecap="round" />
+      <line x1={x} y1={y} x2={wx} y2={wy} stroke={ink} strokeWidth={1.5} strokeLinecap="round" opacity={0.5} />
+      {/* round wrist joint (the hand) */}
+      <circle cx={wx} cy={wy} r={wristR} fill={d.skin} stroke={ink} strokeWidth={LINE_THIN} />
+    </g>
+  );
+}
+
+// ============================================================================
+// LEG — stick + round ankle joint + small foot
+// ============================================================================
+function Leg({ d, x, y, angle, len, width, ankleR }: {
+  d: CharacterDef; x: number; y: number; angle: number; len: number; width: number; ankleR: number;
+}) {
+  const ink = PALETTE.ink;
+  const a = (angle * Math.PI) / 180;
+  const ax = x + Math.sin(a) * len;
+  const ay = y + Math.cos(a) * len;
+  return (
+    <g>
+      {/* stick */}
+      <line x1={x} y1={y} x2={ax} y2={ay} stroke={d.sariDeep} strokeWidth={width} strokeLinecap="round" />
+      <line x1={x} y1={y} x2={ax} y2={ay} stroke={ink} strokeWidth={1.5} strokeLinecap="round" opacity={0.5} />
+      {/* round ankle joint */}
+      <circle cx={ax} cy={ay} r={ankleR} fill={d.skin} stroke={ink} strokeWidth={LINE_THIN} />
+      {/* small foot */}
+      <ellipse cx={ax + Math.sin(a) * (ankleR + 3)} cy={ay + 2} rx={ankleR + 4} ry={4} fill={ink} />
+    </g>
+  );
+}
+
+// ============================================================================
+// POSE + WALK geometry — compute arm/leg angles for each pose
+// ============================================================================
+function poseAngles(d: CharacterDef, pose: Pose, armGesture: NonNullable<CharProps["armGesture"]>, walkPhase: number) {
+  const p = prop(d);
   const wp = walkPhase || 0;
-  const legSwing = Math.sin(wp * Math.PI * 2) * 22;
-  const armSwing = Math.sin(wp * Math.PI * 2 + Math.PI) * 18;
-  const bodyBob = Math.abs(Math.sin(wp * Math.PI * 2)) * 3;
+  const swing = Math.sin(wp * Math.PI * 2);
 
-  const walking = pose === "walk" && !isChild;
+  // default: arms straight down, legs straight
+  let armL = 4, armR = -4;            // slight natural splay
+  let legL = 2, legR = -2;
+  let bodyBob = 0;
 
-  // Arm positions based on gesture
-  let armLAngle = -12 + armSwing, armRAngle = -12 - armSwing;
-  let armLReach = 0, armRReach = 0;
-  if (pose === "sewing") {
-    armLAngle = -45; armRAngle = -35; armLReach = 18; armRReach = 22;
-  } else if (armGesture === "up") {
-    armLAngle = -100; armRAngle = -95;
-  } else if (armGesture === "forward") {
-    armLAngle = -70; armRAngle = -80; armLReach = 30; armRReach = 28;
-  } else if (armGesture === "onHead") {
-    armLAngle = -120; armRAngle = -115; armLReach = 40; armRReach = 38;
-  } else if (armGesture === "pointing") {
-    armRAngle = -105; armRReach = 45;
+  if (pose === "walk") {
+    armL = 14 * swing;
+    armR = -14 * swing;
+    legL = 18 * swing;
+    legR = -18 * swing;
+    bodyBob = Math.abs(swing) * 3;
+  } else if (pose === "standTalk") {
+    armL = 6; armR = -12;             // right arm slightly forward
+  } else if (pose === "idle") {
+    armL = 5; armR = -5;
+    // subtle breathing bob
+    bodyBob = Math.sin(wp * Math.PI * 2) * 1.2;
+  } else if (pose === "armsDown") {
+    armL = 2; armR = -2;
+  } else if (pose === "holding") {
+    armL = 38; armR = 34;             // both arms forward (holding something)
+  } else if (pose === "sewing") {
+    armL = 48; armR = 40;             // both arms forward-down toward work
+  } else if (pose === "pointing") {
+    armL = 6; armR = 70;              // right arm extended forward
+  } else if (pose === "handOnHead") {
+    armL = 110; armR = 6;             // left arm up to head
+  } else if (pose === "sit") {
+    armL = 20; armR = 16;
+    legL = 55; legR = 50;             // legs bent forward
+    bodyBob = 26;                     // body lowered
   }
 
-  const armLen = isChild ? 48 : 58;
+  // armGesture overrides / refinements
+  if (armGesture === "up") {
+    armL = 110; armR = 100;
+  } else if (armGesture === "forward") {
+    armL = 40; armR = 36;
+  } else if (armGesture === "sewing") {
+    armL = 48; armR = 40;
+  } else if (armGesture === "onHead") {
+    armL = 110; armR = 6;
+  } else if (armGesture === "pointing") {
+    armR = 70;
+  } else if (armGesture === "down") {
+    armL = Math.min(armL, 8); armR = Math.min(-armR, 8) * -1;
+    armL = 4; armR = -4;
+  }
 
-  // Arm helper: rotate around shoulder
-  const armPath = (side: "L" | "R", angle: number, reach: number) => {
-    const sx = side === "L" ? -shoulderW : shoulderW;
-    const sy = torsoTop;
-    const ex = sx + Math.sin(angle * Math.PI / 180) * (armLen + reach) * 0.5 + Math.cos(angle * Math.PI / 180) * reach * 0.3;
-    const ey = sy + Math.cos(angle * Math.PI / 180) * (armLen + reach) + reach * 0.2;
-    const cx = sx + Math.sin(angle * Math.PI / 180) * (armLen * 0.5);
-    const cy = sy + Math.cos(angle * Math.PI / 180) * (armLen * 0.5);
-    return limb(`M ${sx} ${sy} Q ${cx} ${cy} ${ex} ${ey}`, skin, ink);
-  };
-
-  // Legs
-  const legLen = isChild ? 40 : 52;
-  const legW = isChild ? 16 : 20;
-  const legPath = (side: "L" | "R", swing: number) => {
-    const hx = side === "L" ? -16 : 16;
-    const hy = hipY;
-    const footX = hx + swing * 0.4;
-    const footY = 48 - bodyBob;
-    const kneeX = hx + swing * 0.2;
-    const kneeY = hy + legLen * 0.55;
-    return limb(`M ${hx} ${hy} L ${kneeX} ${kneeY} L ${footX} ${footY}`, sariDeep, ink);
-  };
-
-  return (
-    <g>
-      {/* Legs (behind torso) */}
-      <g>
-        {legPath("L", walking ? legSwing : 0)}
-        {legPath("R", walking ? -legSwing : 0)}
-        {/* feet */}
-        <ellipse cx={-16 + (walking ? legSwing : 0) * 0.4} cy={48 - bodyBob} rx={12} ry={5} fill={PALETTE.ink} />
-        <ellipse cx={16 + (walking ? -legSwing : 0) * 0.4} cy={48 - bodyBob} rx={12} ry={5} fill={PALETTE.ink} />
-      </g>
-
-      {/* Saree/lower garment drape */}
-      <path d={`M ${-torsoW} ${hipY - 8} Q 0 ${hipY + 30} ${torsoW} ${hipY - 8} L ${torsoW} ${46 - bodyBob} Q 0 ${56 - bodyBob} ${-torsoW} ${46 - bodyBob} Z`} fill={sari} stroke={ink} strokeWidth={LINE} />
-      {/* saree folds */}
-      <path d={`M ${-torsoW * 0.6} ${hipY + 2} Q 0 ${hipY + 20} ${torsoW * 0.6} ${hipY + 2}`} fill="none" stroke={sariDeep} strokeWidth={LINE_HAIR} opacity={0.6} />
-      {/* saree border */}
-      <path d={`M ${-torsoW} ${46 - bodyBob} L ${torsoW} ${46 - bodyBob}`} stroke={accent} strokeWidth={4} fill="none" />
-
-      {/* Torso / blouse */}
-      <path d={`M ${-shoulderW} ${torsoTop} Q ${-shoulderW - 4} ${neckY + 10} ${-10} ${neckY} L ${10} ${neckY} Q ${shoulderW + 4} ${neckY + 10} ${shoulderW} ${torsoTop} L ${torsoW} ${hipY - 6} Q 0 ${hipY + 4} ${-torsoW} ${hipY - 6} Z`} fill={blouse} stroke={ink} strokeWidth={LINE} />
-      {/* blouse neckline */}
-      <path d={`M ${-12} ${neckY} Q 0 ${neckY + 14} ${12} ${neckY}`} fill="none" stroke={ink} strokeWidth={LINE_HAIR} />
-      {/* blouse trim */}
-      <path d={`M ${-shoulderW} ${torsoTop + 2} L ${shoulderW} ${torsoTop + 2}`} stroke={accent} strokeWidth={3} fill="none" opacity={0.7} />
-
-      {/* Arms (in front of torso, behind head) */}
-      <g>
-        {armPath("L", armLAngle, armLReach)}
-        {armPath("R", armRAngle, armRReach)}
-        {/* hands */}
-        <circle cx={-shoulderW + Math.sin(armLAngle * Math.PI / 180) * (armLen + armLReach) * 0.5 + Math.cos(armLAngle * Math.PI / 180) * armLReach * 0.3}
-          cy={torsoTop + Math.cos(armLAngle * Math.PI / 180) * (armLen + armLReach) + armLReach * 0.2} r={isChild ? 7 : 9} fill={skin} stroke={ink} strokeWidth={LINE_HAIR} />
-        <circle cx={shoulderW + Math.sin(armRAngle * Math.PI / 180) * (armLen + armRReach) * 0.5 + Math.cos(armRAngle * Math.PI / 180) * armRReach * 0.3}
-          cy={torsoTop + Math.cos(armRAngle * Math.PI / 180) * (armLen + armRReach) + armRReach * 0.2} r={isChild ? 7 : 9} fill={skin} stroke={ink} strokeWidth={LINE_HAIR} />
-      </g>
-    </g>
-  );
+  return { armL, armR, legL, legR, bodyBob };
 }
 
-// =============================================================================
+// ============================================================================
 // CHARACTER — main exported component
-// =============================================================================
+// ============================================================================
 export const Character: React.FC<CharProps> = ({
   def, expression = "neutral", pose = "idle", facing = "front",
   walkPhase = 0, armGesture = "down", scale = 1, x = 0, y = 0,
   mouthOpen = 0, opacity = 1,
 }) => {
+  const ink = PALETTE.ink;
+  const p = prop(def);
+  const { armL, armR, legL, legR, bodyBob } = poseAngles(def, pose, armGesture, walkPhase);
   const flip = facing === "left" ? -1 : 1;
+
+  // Arm/leg attach points (body-local), account for body bob
+  const shoulY = p.shoulY - bodyBob;
+  const hipY = p.hipY - bodyBob;
+
   return (
     <g transform={`translate(${x} ${y}) scale(${scale * flip} ${scale})`} opacity={opacity}>
-      <Body def={def} pose={pose} armGesture={armGesture} walkPhase={walkPhase} />
-      <Hair def={def} />
-      <Face def={def} expression={expression} mouthOpen={mouthOpen} />
+      {/* Legs (behind body) */}
+      <Leg d={def} x={-p.hipDX} y={hipY} angle={legL} len={p.legLen} width={p.legW} ankleR={p.ankleR} />
+      <Leg d={def} x={p.hipDX} y={hipY} angle={legR} len={p.legLen} width={p.legW} ankleR={p.ankleR} />
+
+      {/* Body + lower garment */}
+      <Body d={def} bodyBob={bodyBob} />
+
+      {/* Arms (in front of body) */}
+      <Arm d={def} x={-p.shoulDX} y={shoulY} angle={armL} len={p.armLen} width={p.armW} wristR={p.wristR} />
+      <Arm d={def} x={p.shoulDX} y={shoulY} angle={armR} len={p.armLen} width={p.armW} wristR={p.wristR} />
+
+      {/* Hair (behind head) */}
+      <Hair d={def} />
+
+      {/* Head + face */}
+      <Head d={def} expression={expression} mouthOpen={mouthOpen} />
     </g>
   );
 };
