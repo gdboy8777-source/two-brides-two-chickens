@@ -1,0 +1,24 @@
+{
+  "name": "two-brides-two-chickens",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Autonomous 2D Remotion animation: Dui Bou-er Jonno Dui Murgi",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "compositions": "remotion compositions src/index.ts",
+    "render": "remotion render src/index.ts two-brides-two-chickens dist/two-brides-two-chickens.mp4 --codec h264",
+    "render:test": "remotion render src/index.ts two-brides-two-chickens dist/test-1min.mp4 --codec h264 --frames=0-1440",
+    "still": "remotion still src/index.ts two-brides-two-chickens dist/still.png --frame=0"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.300",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.300"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.20",
+    "@types/react-dom": "18.3.6",
+    "typescript": "5.8.3"
+  }
+}
